@@ -1,0 +1,53 @@
+name: Relato de bug
+description: Informe um problema reproduzível no Todovist
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Obrigado pelo relato. Vulnerabilidades devem seguir SECURITY.md e não podem ser publicadas aqui.
+  - type: input
+    id: version
+    attributes:
+      label: Versão
+      placeholder: 1.0.0 ou hash do commit
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Tipo de instalação
+      options:
+        - Docker Compose
+        - Instalação manual
+        - Ambiente de desenvolvimento
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Descrição
+      description: O que aconteceu e o que era esperado?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Passos para reproduzir
+      placeholder: "1. Acesse...\n2. Clique...\n3. Observe..."
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Ambiente e logs sanitizados
+      description: Sistema, navegador, versão do Node/Docker e logs sem tokens, cookies, senhas ou e-mails privados.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Verificações
+      options:
+        - label: Confirmei que não há segredos ou dados pessoais neste relato.
+          required: true
+        - label: Procurei por issues existentes sobre o mesmo problema.
+          required: true

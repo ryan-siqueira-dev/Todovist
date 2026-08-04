@@ -1,0 +1,37 @@
+name: Sugestão de recurso
+description: Proponha uma melhoria simples e alinhada ao self-hosting
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema
+      description: Que necessidade concreta esta proposta resolve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Solução proposta
+      description: Descreva o comportamento esperado, sem exigir uma implementação específica.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas
+  - type: textarea
+    id: self-hosting
+    attributes:
+      label: Impacto no self-hosting
+      description: Considere memória, armazenamento, privacidade, configuração e compatibilidade com SQLite.
+    validations:
+      required: true
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Escopo
+      options:
+        - label: A proposta não exige serviço pago, telemetria, Redis ou PostgreSQL na configuração padrão.
+          required: true
