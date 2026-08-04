@@ -24,3 +24,7 @@ export const SunIcon = (props: Props) => <Icon {...props}><circle cx="12" cy="12
 export const MoonIcon = (props: Props) => <Icon {...props}><path d="M20 15.3A8.5 8.5 0 0 1 8.7 4a8.5 8.5 0 1 0 11.3 11.3Z" /></Icon>
 export const MenuIcon = (props: Props) => <Icon {...props}><path d="M4 7h16M4 12h16M4 17h16" /></Icon>
 export const FlagIcon = (props: Props) => <Icon {...props}><path d="M5 21V4M5 5h11l-2 4 2 4H5" /></Icon>
+export const DownloadIcon = (props: Props) => <Icon {...props}><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 19h14" /></Icon>
+export const UploadIcon = (props: Props) => <Icon {...props}><path d="M12 16V4m0 0 4 4m-4-4L8 8M5 20h14" /></Icon>
+export const InfoIcon = (props: Props) => <Icon {...props}><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></Icon>
+export const SettingsIcon = (props: Props) => <Icon {...props}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H3v-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3h4v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z" /></Icon>

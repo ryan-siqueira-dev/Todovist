@@ -1,8 +1,10 @@
 :root {
-  font-family: 'DM Sans', sans-serif;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: #2d2022;
   background: #fff7f8;
   font-synthesis: none;
+  color-scheme: light;
+  --font-display: "Avenir Next", Inter, ui-sans-serif, system-ui, sans-serif;
   --bg: #fff7f8;
   --surface: #ffffff;
   --surface-soft: #fffafb;
@@ -32,6 +34,7 @@
   --accent-hover: #a92131;
   --accent-soft: #4a232a;
   --shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
+  color-scheme: dark;
 }
 
 * {
@@ -51,6 +54,28 @@ button, input, textarea {
 
 button {
   color: inherit;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: .58;
+}
+
+:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 70%, white);
+  outline-offset: 3px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 button, .todo-body {
@@ -77,6 +102,7 @@ svg {
   padding: 30px 22px 22px;
   background: var(--sidebar);
   border-right: 1px solid var(--line);
+  overflow-y: auto;
 }
 
 .brand {
@@ -84,10 +110,16 @@ svg {
   align-items: center;
   gap: 11px;
   padding: 0 8px;
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-display);
   font-size: 21px;
   font-weight: 800;
   letter-spacing: -0.6px;
+}
+
+.brand > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .brand-mark {
@@ -196,6 +228,40 @@ svg {
 
 .sidebar-spacer {
   flex: 1;
+  min-height: 20px;
+}
+
+.instance-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin-bottom: 14px;
+}
+
+.instance-tools button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 0;
+  color: var(--muted);
+  background: transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 9px;
+  text-align: left;
+}
+
+.instance-tools button:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+
+.instance-tools svg {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
 }
 
 .progress-card {
@@ -393,7 +459,7 @@ h1, h2, h3, p {
 
 h1 {
   margin-bottom: 7px;
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-display);
   font-size: clamp(30px, 4vw, 42px);
   line-height: 1.1;
   letter-spacing: -1.6px;
@@ -452,7 +518,7 @@ h1 {
 }
 
 .summary-card strong {
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-display);
   font-size: 19px;
   line-height: 1;
 }
@@ -472,7 +538,7 @@ h1 {
 
 .list-header h2 {
   margin: 0;
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-display);
   font-size: 15px;
   letter-spacing: -.2px;
 }
@@ -524,6 +590,10 @@ h1 {
 
 .todo-checkbox:hover {
   border-color: var(--accent);
+}
+
+.todo-checkbox[aria-busy='true'] {
+  border-style: dashed;
 }
 
 .todo-checkbox svg {
@@ -725,7 +795,7 @@ h1 {
 
 .empty-state h3 {
   margin-bottom: 7px;
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-display);
   font-size: 16px;
 }
 
@@ -768,7 +838,7 @@ h1 {
 
 .modal-header h2 {
   margin: 0;
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-display);
   font-size: 23px;
   letter-spacing: -.8px;
 }
@@ -867,6 +937,7 @@ h1 {
 }
 
 .secondary-button {
+  min-height: 43px;
   padding: 0 16px;
   border: 1px solid var(--line);
   color: var(--text);
@@ -892,6 +963,10 @@ h1 {
   box-shadow: 0 14px 35px rgba(59, 12, 20, .28);
   font-size: 12px;
   animation: toast-in 200ms ease;
+}
+
+.toast--error {
+  background: #8f1725;
 }
 
 .toast svg {
@@ -944,7 +1019,7 @@ h1 {
   align-items: center;
   gap: 11px;
   margin-bottom: 34px;
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-display);
   font-size: 21px;
   font-weight: 800;
   letter-spacing: -.6px;
@@ -998,6 +1073,119 @@ h1 {
   background: transparent;
   font-weight: 700;
   cursor: pointer;
+}
+
+.auth-instance-note {
+  margin: 18px 0 0;
+  padding-top: 18px;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  font-size: 10px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.modal--compact {
+  width: min(480px, 100%);
+}
+
+.about-content {
+  text-align: center;
+}
+
+.about-mark {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin: 4px auto 18px;
+  color: white;
+  background: var(--accent);
+  border-radius: 17px;
+  transform: rotate(-4deg);
+}
+
+.about-content > p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.about-content dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  margin: 22px 0;
+  overflow: hidden;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  text-align: left;
+}
+
+.about-content dl > div {
+  padding: 13px;
+  background: var(--surface-soft);
+}
+
+.about-content dt {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: .8px;
+}
+
+.about-content dd {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.about-content .privacy-note {
+  margin-bottom: 0;
+  padding: 12px;
+  color: var(--text);
+  background: var(--accent-soft);
+  border-radius: 9px;
+}
+
+.setting-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 14px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.setting-toggle > span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.setting-toggle strong {
+  font-size: 12px;
+}
+
+.setting-toggle small,
+.field-help,
+.settings-loading {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.setting-toggle input {
+  width: 19px;
+  height: 19px;
+  accent-color: var(--accent);
+}
+
+.field-help {
+  margin: 7px 2px 0;
 }
 
 .sidebar-backdrop {
@@ -1131,6 +1319,13 @@ h1 {
 
   .modal {
     padding: 21px;
+  }
+
+  .toast {
+    right: 14px;
+    bottom: 14px;
+    left: 14px;
+    justify-content: center;
   }
 }
 

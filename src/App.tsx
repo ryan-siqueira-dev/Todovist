@@ -1,13 +1,22 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  CalendarIcon, CheckIcon, CloseIcon, CompletedIcon, EditIcon, FlagIcon,
-  InboxIcon, MenuIcon, MoonIcon, MoreIcon, PlusIcon, SearchIcon, SunIcon,
-  TodayIcon, TrashIcon, UpcomingIcon,
+  CalendarIcon, CheckIcon, CloseIcon, CompletedIcon, DownloadIcon, EditIcon,
+  FlagIcon, InboxIcon, InfoIcon, MenuIcon, MoonIcon, MoreIcon, PlusIcon,
+  SearchIcon, SettingsIcon, SunIcon, TodayIcon, TrashIcon, UpcomingIcon,
+  UploadIcon,
 } from './icons'
 import { api } from './api'
-import type { Filter, Priority, Todo, User } from './types'
+import type {
+  Filter, InstanceInfo, InstanceSettings, Priority, Todo, TodoExport, TodoInput, User,
+} from './types'
 
 const THEME_KEY = 'todovist-theme'
+const DEFAULT_INSTANCE: InstanceInfo = { name: 'Todovist', allowRegistration: true, version: '1.0.0' }
+
+interface Toast {
+  message: string
+  type: 'success' | 'error'
+}
 
 const dateKey = (date: Date) => {
   const offset = date.getTimezoneOffset()
@@ -60,6 +69,11 @@ function formatDueDate(value: string) {
   }).format(new Date(`${value}T12:00:00`))
 }
 
+function todoInput(todo: Todo): TodoInput {
+  const { title, description, completed, priority, dueDate, category } = todo
+  return { title, description, completed, priority, dueDate, category }
+}
+
 function App() {
   const [todos, setTodos] = useState<Todo[]>([])
   const [user, setUser] = useState<User | null>(null)
@@ -71,13 +85,23 @@ function App() {
   const [menuOpen, setMenuOpen] = useState<string | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [dark, setDark] = useState(() => localStorage.getItem(THEME_KEY) === 'dark')
-  const [toast, setToast] = useState('')
+  const [toast, setToast] = useState<Toast | null>(null)
+  const [instance, setInstance] = useState<InstanceInfo>(DEFAULT_INSTANCE)
+  const [savingTodo, setSavingTodo] = useState(false)
+  const [pendingTodos, setPendingTodos] = useState<Set<string>>(() => new Set())
+  const [aboutOpen, setAboutOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     let active = true
 
-    Promise.all([api.me(), api.listTodos()])
-      .then(([account, data]) => {
+    const loadInstance = api.instance().then((data) => {
+      if (active) setInstance(data.instance)
+    })
+    const loadAccount = api.me()
+      .then(async (account) => ({ account, data: await api.listTodos() }))
+      .then(({ account, data }) => {
         if (!active) return
         setUser(account.user)
         setTodos(data.todos)
@@ -85,9 +109,10 @@ function App() {
       .catch(() => {
         if (active) setUser(null)
       })
-      .finally(() => {
-        if (active) setAuthLoading(false)
-      })
+
+    Promise.allSettled([loadInstance, loadAccount]).finally(() => {
+      if (active) setAuthLoading(false)
+    })
 
     return () => {
       active = false
@@ -101,7 +126,7 @@ function App() {
 
   useEffect(() => {
     if (!toast) return
-    const timer = window.setTimeout(() => setToast(''), 2200)
+    const timer = window.setTimeout(() => setToast(null), 3200)
     return () => window.clearTimeout(timer)
   }, [toast])
 
@@ -165,42 +190,96 @@ function App() {
     setModalOpen(true)
   }
 
-  const saveTodo = async (todo: Todo) => {
-    const exists = todos.some((item) => item.id === todo.id)
+  const showToast = (message: string, type: Toast['type'] = 'success') => {
+    setToast({ message, type })
+  }
+
+  const saveTodo = async (input: TodoInput) => {
+    setSavingTodo(true)
     try {
-      const result = exists ? await api.updateTodo(todo) : await api.createTodo(todo)
-      setTodos((current) => exists
-        ? current.map((item) => item.id === todo.id ? result.todo : item)
+      const result = editingTodo
+        ? await api.updateTodo(editingTodo.id, input)
+        : await api.createTodo(input)
+      setTodos((current) => editingTodo
+        ? current.map((item) => item.id === editingTodo.id ? result.todo : item)
         : [result.todo, ...current])
       setModalOpen(false)
-      setToast(exists ? 'Tarefa atualizada' : 'Tarefa criada')
+      showToast(editingTodo ? 'Tarefa atualizada' : 'Tarefa criada')
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'Erro ao salvar tarefa')
+      showToast(error instanceof Error ? error.message : 'Erro ao salvar tarefa', 'error')
+    } finally {
+      setSavingTodo(false)
     }
   }
 
   const toggleTodo = async (id: string) => {
     const current = todos.find((todo) => todo.id === id)
-    if (!current) return
+    if (!current || pendingTodos.has(id)) return
     const updated = { ...current, completed: !current.completed }
+    setPendingTodos((items) => new Set(items).add(id))
     setTodos((items) => items.map((todo) => todo.id === id ? updated : todo))
 
     try {
-      await api.updateTodo(updated)
+      await api.updateTodo(id, todoInput(updated))
     } catch (error) {
       setTodos((items) => items.map((todo) => todo.id === id ? current : todo))
-      setToast(error instanceof Error ? error.message : 'Erro ao atualizar tarefa')
+      showToast(error instanceof Error ? error.message : 'Erro ao atualizar tarefa', 'error')
+    } finally {
+      setPendingTodos((items) => {
+        const next = new Set(items)
+        next.delete(id)
+        return next
+      })
     }
   }
 
   const deleteTodo = async (id: string) => {
+    const todo = todos.find((item) => item.id === id)
+    if (!todo || !window.confirm(`Excluir a tarefa “${todo.title}”? Esta ação não pode ser desfeita.`)) return
+    setPendingTodos((items) => new Set(items).add(id))
     try {
       await api.deleteTodo(id)
       setTodos((current) => current.filter((todo) => todo.id !== id))
       setMenuOpen(null)
-      setToast('Tarefa removida')
+      showToast('Tarefa removida')
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'Erro ao remover tarefa')
+      showToast(error instanceof Error ? error.message : 'Erro ao remover tarefa', 'error')
+    } finally {
+      setPendingTodos((items) => {
+        const next = new Set(items)
+        next.delete(id)
+        return next
+      })
+    }
+  }
+
+  const exportTodos = async () => {
+    try {
+      const data = await api.exportTodos()
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `todovist-${dateKey(new Date())}.json`
+      link.click()
+      URL.revokeObjectURL(url)
+      showToast('Exportação preparada')
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Erro ao exportar tarefas', 'error')
+    }
+  }
+
+  const importTodos = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    try {
+      const data = JSON.parse(await file.text()) as TodoExport
+      if (!window.confirm('Importar as tarefas deste arquivo? As tarefas atuais serão mantidas.')) return
+      const result = await api.importTodos(data)
+      setTodos((current) => [...result.todos, ...current])
+      showToast(`${result.imported} ${result.imported === 1 ? 'tarefa importada' : 'tarefas importadas'}`)
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Arquivo de importação inválido', 'error')
     }
   }
 
@@ -235,7 +314,14 @@ function App() {
   }
 
   if (!user) {
-    return <AuthScreen dark={dark} onToggleTheme={() => setDark(!dark)} onAuthenticated={handleAuthenticated} />
+    return (
+      <AuthScreen
+        dark={dark}
+        instance={instance}
+        onToggleTheme={() => setDark(!dark)}
+        onAuthenticated={handleAuthenticated}
+      />
+    )
   }
 
   const initials = user.name
@@ -251,7 +337,7 @@ function App() {
       <aside className={`sidebar ${sidebarOpen ? 'sidebar--open' : ''}`}>
         <div className="brand">
           <span className="brand-mark"><CheckIcon /></span>
-          <span>Todovist</span>
+          <span title={instance.name}>{instance.name}</span>
         </div>
 
         <button className="new-task-button" onClick={openCreate}>
@@ -267,6 +353,7 @@ function App() {
               key={id}
               className={`nav-item ${filter === id ? 'nav-item--active' : ''}`}
               onClick={() => selectFilter(id)}
+              aria-current={filter === id ? 'page' : undefined}
             >
               <ItemIcon />
               <span>{label}</span>
@@ -276,6 +363,22 @@ function App() {
         </nav>
 
         <div className="sidebar-spacer" />
+        <div className="instance-tools" aria-label="Dados e instância">
+          <button type="button" onClick={exportTodos}><DownloadIcon /> Exportar JSON</button>
+          <button type="button" onClick={() => fileInputRef.current?.click()}><UploadIcon /> Importar JSON</button>
+          <button type="button" onClick={() => setAboutOpen(true)}><InfoIcon /> Sobre a instância</button>
+          {user.isAdmin && (
+            <button type="button" onClick={() => setSettingsOpen(true)}><SettingsIcon /> Configurações</button>
+          )}
+          <input
+            ref={fileInputRef}
+            className="visually-hidden"
+            type="file"
+            accept="application/json,.json"
+            onChange={importTodos}
+            tabIndex={-1}
+          />
+        </div>
         <div className="progress-card">
           <div className="progress-header">
             <span>Progresso geral</span>
@@ -351,6 +454,8 @@ function App() {
                   className="todo-checkbox"
                   onClick={() => toggleTodo(todo.id)}
                   aria-label={todo.completed ? 'Marcar como pendente' : 'Marcar como concluída'}
+                  aria-busy={pendingTodos.has(todo.id)}
+                  disabled={pendingTodos.has(todo.id)}
                 >
                   {todo.completed && <CheckIcon />}
                 </button>
@@ -372,13 +477,20 @@ function App() {
                   </div>
                 </div>
                 <div className="task-actions">
-                  <button className="task-menu-button" onClick={() => setMenuOpen(menuOpen === todo.id ? null : todo.id)} aria-label="Opções">
+                  <button
+                    className="task-menu-button"
+                    onClick={() => setMenuOpen(menuOpen === todo.id ? null : todo.id)}
+                    aria-label={`Opções para ${todo.title}`}
+                    aria-haspopup="menu"
+                    aria-expanded={menuOpen === todo.id}
+                    disabled={pendingTodos.has(todo.id)}
+                  >
                     <MoreIcon />
                   </button>
                   {menuOpen === todo.id && (
-                    <div className="task-menu">
-                      <button onClick={() => openEdit(todo)}><EditIcon /> Editar</button>
-                      <button className="danger" onClick={() => deleteTodo(todo.id)}><TrashIcon /> Excluir</button>
+                    <div className="task-menu" role="menu">
+                      <button role="menuitem" onClick={() => openEdit(todo)}><EditIcon /> Editar</button>
+                      <button role="menuitem" className="danger" onClick={() => deleteTodo(todo.id)}><TrashIcon /> Excluir</button>
                     </div>
                   )}
                 </div>
@@ -400,26 +512,46 @@ function App() {
           todo={editingTodo}
           onClose={() => setModalOpen(false)}
           onSave={saveTodo}
+          saving={savingTodo}
         />
       )}
-      {toast && <div className="toast"><CheckIcon /> {toast}</div>}
+      {aboutOpen && <AboutModal instance={instance} onClose={() => setAboutOpen(false)} />}
+      {settingsOpen && (
+        <SettingsModal
+          onClose={() => setSettingsOpen(false)}
+          onUpdated={(settings) => {
+            setInstance(settings)
+            showToast('Configurações da instância atualizadas')
+          }}
+        />
+      )}
+      {toast && (
+        <div className={`toast toast--${toast.type}`} role={toast.type === 'error' ? 'alert' : 'status'} aria-live="polite">
+          {toast.type === 'success' ? <CheckIcon /> : <InfoIcon />} {toast.message}
+        </div>
+      )}
     </div>
   )
 }
 
 interface AuthScreenProps {
   dark: boolean
+  instance: InstanceInfo
   onToggleTheme: () => void
   onAuthenticated: (user: User) => Promise<void>
 }
 
-function AuthScreen({ dark, onToggleTheme, onAuthenticated }: AuthScreenProps) {
+function AuthScreen({ dark, instance, onToggleTheme, onAuthenticated }: AuthScreenProps) {
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    if (!instance.allowRegistration && mode === 'register') setMode('login')
+  }, [instance.allowRegistration, mode])
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -451,14 +583,14 @@ function AuthScreen({ dark, onToggleTheme, onAuthenticated }: AuthScreenProps) {
       <section className="auth-card">
         <div className="auth-brand">
           <span className="brand-mark"><CheckIcon /></span>
-          <span>Todovist</span>
+          <span>{instance.name}</span>
         </div>
         <span className="eyebrow">{mode === 'login' ? 'Bem-vindo de volta' : 'Crie seu espaço'}</span>
         <h1>{mode === 'login' ? 'Entre na sua conta' : 'Comece a organizar'}</h1>
         <p className="auth-description">
           {mode === 'login'
-            ? 'Acesse suas tarefas de qualquer lugar.'
-            : 'Seus dados ficam protegidos e vinculados à sua conta.'}
+            ? 'Acesse suas tarefas privadas nesta instância self-hosted.'
+            : 'Crie uma conta com senha de pelo menos 8 caracteres.'}
         </p>
 
         <form onSubmit={submit}>
@@ -509,11 +641,18 @@ function AuthScreen({ dark, onToggleTheme, onAuthenticated }: AuthScreenProps) {
         </form>
 
         <p className="auth-switch">
-          {mode === 'login' ? 'Ainda não tem conta?' : 'Já tem uma conta?'}
-          <button type="button" onClick={changeMode}>
-            {mode === 'login' ? 'Criar conta' : 'Entrar'}
-          </button>
+          {mode === 'login' && !instance.allowRegistration
+            ? 'Novos cadastros estão desativados nesta instância.'
+            : (
+              <>
+                {mode === 'login' ? 'Ainda não tem conta?' : 'Já tem uma conta?'}
+                <button type="button" onClick={changeMode}>
+                  {mode === 'login' ? 'Criar conta' : 'Entrar'}
+                </button>
+              </>
+            )}
         </p>
+        <p className="auth-instance-note">Todovist {instance.version} · Seus dados permanecem no servidor desta instância.</p>
       </section>
     </main>
   )
@@ -522,42 +661,73 @@ function AuthScreen({ dark, onToggleTheme, onAuthenticated }: AuthScreenProps) {
 interface TodoModalProps {
   todo: Todo | null
   onClose: () => void
-  onSave: (todo: Todo) => void
+  onSave: (todo: TodoInput) => void
+  saving: boolean
 }
 
-function TodoModal({ todo, onClose, onSave }: TodoModalProps) {
+function useDialogFocus(onClose: () => void) {
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const closeRef = useRef(onClose)
+
+  useEffect(() => {
+    closeRef.current = onClose
+  }, [onClose])
+
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null
+    const dialog = dialogRef.current
+    const focusableSelector = 'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])'
+    window.setTimeout(() => dialog?.querySelector<HTMLElement>(focusableSelector)?.focus(), 0)
+
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeRef.current()
+      if (event.key !== 'Tab' || !dialog) return
+      const focusable = [...dialog.querySelectorAll<HTMLElement>(focusableSelector)]
+      if (focusable.length === 0) return
+      const first = focusable[0]
+      const last = focusable.at(-1)!
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    window.addEventListener('keydown', handleKey)
+    return () => {
+      window.removeEventListener('keydown', handleKey)
+      previous?.focus()
+    }
+  }, [])
+
+  return dialogRef
+}
+
+function TodoModal({ todo, onClose, onSave, saving }: TodoModalProps) {
   const [title, setTitle] = useState(todo?.title ?? '')
   const [description, setDescription] = useState(todo?.description ?? '')
   const [dueDate, setDueDate] = useState(todo?.dueDate ?? dateKey(new Date()))
   const [priority, setPriority] = useState<Priority>(todo?.priority ?? 'medium')
   const [category, setCategory] = useState(todo?.category ?? 'Pessoal')
-
-  useEffect(() => {
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  }, [onClose])
+  const dialogRef = useDialogFocus(onClose)
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
     if (!title.trim()) return
     onSave({
-      id: todo?.id ?? crypto.randomUUID(),
       title: title.trim(),
       description: description.trim(),
       dueDate,
       priority,
       category: category.trim(),
       completed: todo?.completed ?? false,
-      createdAt: todo?.createdAt ?? new Date().toISOString(),
     })
   }
 
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div ref={dialogRef} className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
         <div className="modal-header">
           <div>
             <span className="eyebrow">{todo ? 'Editar detalhes' : 'Organize seu dia'}</span>
@@ -568,11 +738,11 @@ function TodoModal({ todo, onClose, onSave }: TodoModalProps) {
         <form onSubmit={submit}>
           <label className="field">
             <span>Título</span>
-            <input autoFocus value={title} onChange={(event) => setTitle(event.target.value)} placeholder="O que precisa ser feito?" required />
+            <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="O que precisa ser feito?" maxLength={200} required />
           </label>
           <label className="field">
             <span>Descrição <small>opcional</small></span>
-            <textarea value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Adicione alguns detalhes..." rows={3} />
+            <textarea value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Adicione alguns detalhes..." rows={3} maxLength={2000} />
           </label>
           <div className="form-grid">
             <label className="field">
@@ -581,7 +751,7 @@ function TodoModal({ todo, onClose, onSave }: TodoModalProps) {
             </label>
             <label className="field">
               <span>Categoria</span>
-              <input value={category} onChange={(event) => setCategory(event.target.value)} placeholder="Ex.: Trabalho" />
+              <input value={category} onChange={(event) => setCategory(event.target.value)} placeholder="Ex.: Trabalho" maxLength={80} />
             </label>
           </div>
           <fieldset className="priority-picker">
@@ -600,10 +770,133 @@ function TodoModal({ todo, onClose, onSave }: TodoModalProps) {
             </div>
           </fieldset>
           <div className="modal-footer">
-            <button type="button" className="secondary-button" onClick={onClose}>Cancelar</button>
-            <button type="submit" className="primary-button">{todo ? 'Salvar alterações' : 'Criar tarefa'}</button>
+            <button type="button" className="secondary-button" onClick={onClose} disabled={saving}>Cancelar</button>
+            <button type="submit" className="primary-button" disabled={saving} aria-busy={saving}>
+              {saving ? 'Salvando...' : todo ? 'Salvar alterações' : 'Criar tarefa'}
+            </button>
           </div>
         </form>
+      </div>
+    </div>
+  )
+}
+
+interface AboutModalProps {
+  instance: InstanceInfo
+  onClose: () => void
+}
+
+function AboutModal({ instance, onClose }: AboutModalProps) {
+  const dialogRef = useDialogFocus(onClose)
+  return (
+    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <div ref={dialogRef} className="modal modal--compact" role="dialog" aria-modal="true" aria-labelledby="about-title">
+        <div className="modal-header">
+          <div>
+            <span className="eyebrow">Sobre esta instância</span>
+            <h2 id="about-title">{instance.name}</h2>
+          </div>
+          <button className="icon-button" onClick={onClose} aria-label="Fechar"><CloseIcon /></button>
+        </div>
+        <div className="about-content">
+          <span className="about-mark"><CheckIcon /></span>
+          <p>Uma instância privada do Todovist, executada no servidor escolhido pelo mantenedor.</p>
+          <dl>
+            <div><dt>Versão</dt><dd>{instance.version}</dd></div>
+            <div><dt>Armazenamento</dt><dd>SQLite local</dd></div>
+            <div><dt>Licença</dt><dd>MIT</dd></div>
+            <div><dt>Cadastros</dt><dd>{instance.allowRegistration ? 'Abertos' : 'Desativados'}</dd></div>
+          </dl>
+          <p className="privacy-note">O Todovist não inclui telemetria, analytics ou envio de tarefas a terceiros.</p>
+        </div>
+        <div className="modal-footer">
+          <button type="button" className="primary-button" onClick={onClose}>Entendi</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+interface SettingsModalProps {
+  onClose: () => void
+  onUpdated: (settings: InstanceSettings) => void
+}
+
+function SettingsModal({ onClose, onUpdated }: SettingsModalProps) {
+  const dialogRef = useDialogFocus(onClose)
+  const [settings, setSettings] = useState<InstanceSettings | null>(null)
+  const [name, setName] = useState('')
+  const [allowRegistration, setAllowRegistration] = useState(true)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    api.instanceSettings()
+      .then(({ instance }) => {
+        if (!active) return
+        setSettings(instance)
+        setName(instance.name)
+        setAllowRegistration(instance.allowRegistration)
+      })
+      .catch((loadError) => {
+        if (active) setError(loadError instanceof Error ? loadError.message : 'Erro ao carregar configurações')
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!settings) return
+    setSaving(true)
+    setError('')
+    try {
+      const changes: Partial<Pick<InstanceInfo, 'name' | 'allowRegistration'>> = {}
+      if (settings.editable.name) changes.name = name
+      if (settings.editable.allowRegistration) changes.allowRegistration = allowRegistration
+      const result = await api.updateInstance(changes)
+      onUpdated(result.instance)
+      onClose()
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Erro ao salvar configurações')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <div ref={dialogRef} className="modal modal--compact" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div className="modal-header">
+          <div>
+            <span className="eyebrow">Administração essencial</span>
+            <h2 id="settings-title">Configurações da instância</h2>
+          </div>
+          <button className="icon-button" onClick={onClose} aria-label="Fechar"><CloseIcon /></button>
+        </div>
+        {error && <p className="auth-error" role="alert">{error}</p>}
+        {!settings && !error ? <p className="settings-loading" role="status">Carregando configurações...</p> : settings && (
+          <form onSubmit={submit}>
+            <label className="field">
+              <span>Nome da instância</span>
+              <input value={name} onChange={(event) => setName(event.target.value)} minLength={2} maxLength={80} disabled={!settings.editable.name} required />
+              {!settings.editable.name && <small>Gerenciado pela variável INSTANCE_NAME.</small>}
+            </label>
+            <label className="setting-toggle">
+              <span><strong>Permitir novos cadastros</strong><small>Usuários existentes continuam com acesso.</small></span>
+              <input type="checkbox" checked={allowRegistration} onChange={(event) => setAllowRegistration(event.target.checked)} disabled={!settings.editable.allowRegistration} />
+            </label>
+            {!settings.editable.allowRegistration && <p className="field-help">Gerenciado pela variável ALLOW_REGISTRATION.</p>}
+            <div className="modal-footer">
+              <button type="button" className="secondary-button" onClick={onClose} disabled={saving}>Cancelar</button>
+              <button type="submit" className="primary-button" disabled={saving || (!settings.editable.name && !settings.editable.allowRegistration)}>
+                {saving ? 'Salvando...' : 'Salvar configurações'}
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   )

@@ -5,6 +5,7 @@ export interface User {
   id: number
   name: string
   email: string
+  isAdmin: boolean
 }
 
 export interface Todo {
@@ -16,4 +17,26 @@ export interface Todo {
   dueDate: string
   category: string
   createdAt: string
+}
+
+export type TodoInput = Omit<Todo, 'id' | 'createdAt'>
+
+export interface TodoExport {
+  version: 1
+  application: string
+  exportedAt: string
+  todos: Todo[]
+}
+
+export interface InstanceInfo {
+  name: string
+  allowRegistration: boolean
+  version: string
+}
+
+export interface InstanceSettings extends InstanceInfo {
+  editable: {
+    name: boolean
+    allowRegistration: boolean
+  }
 }
