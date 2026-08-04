@@ -4,7 +4,7 @@ Explique por que esta mudança é necessária.
 
 ## Principais mudanças
 
-- 
+- Descreva aqui.
 
 ## Como testar
 
