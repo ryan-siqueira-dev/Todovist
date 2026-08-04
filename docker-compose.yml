@@ -1,0 +1,31 @@
+services:
+  todovist:
+    build:
+      context: .
+    image: todovist:local
+    ports:
+      - "${PORT:-3001}:3001"
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      DATA_DIR: /app/data
+      APP_URL: "${APP_URL:-http://localhost:3001}"
+      SESSION_DAYS: "${SESSION_DAYS:-30}"
+      INSTANCE_NAME: "${INSTANCE_NAME:-}"
+      ALLOW_REGISTRATION: "${ALLOW_REGISTRATION:-}"
+      TRUST_PROXY: "${TRUST_PROXY:-false}"
+      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-}"
+      TRUSTED_HOSTS: "${TRUSTED_HOSTS:-}"
+      REQUEST_BODY_LIMIT: "${REQUEST_BODY_LIMIT:-1048576}"
+      AUTH_RATE_LIMIT: "${AUTH_RATE_LIMIT:-10}"
+      AUTH_RATE_WINDOW_MINUTES: "${AUTH_RATE_WINDOW_MINUTES:-15}"
+    volumes:
+      - ./data:/app/data
+    restart: "${RESTART_POLICY:-unless-stopped}"
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 15s
