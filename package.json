@@ -3,18 +3,24 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
   "scripts": {
     "dev": "vite",
-    "dev:server": "node --watch server/server.js",
-    "server": "node server/server.js",
+    "dev:server": "node --env-file-if-exists=.env --watch server/server.js",
+    "start": "node --env-file-if-exists=.env server/server.js",
+    "server": "npm run start",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "typecheck": "tsc -b",
+    "test": "node --test --test-concurrency=1",
+    "test:watch": "node --test --watch --test-concurrency=1",
+    "test:coverage": "node --test --experimental-test-coverage --test-concurrency=1",
+    "db:migrate": "node --env-file-if-exists=.env server/database/migrate.js",
     "preview": "vite preview"
   },
   "dependencies": {
-    "@vitejs/plugin-react": "^4.4.1",
-    "vite": "^6.3.5",
-    "typescript": "~5.8.3",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
@@ -22,10 +28,13 @@
     "@eslint/js": "^9.25.1",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.4.1",
     "eslint": "^9.25.1",
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.19",
     "globals": "^16.0.0",
+    "typescript": "~5.8.3",
+    "vite": "^6.3.5",
     "typescript-eslint": "^8.30.1"
   }
 }

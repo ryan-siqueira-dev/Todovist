@@ -1,4 +1,10 @@
 node_modules/
 dist/
+coverage/
+.env
+.env.*
+!.env.example
+data/*
+!data/.gitkeep
 server/data/
 *.log
