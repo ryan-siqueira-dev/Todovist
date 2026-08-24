@@ -2,6 +2,7 @@
   "name": "todovist",
   "private": true,
   "version": "1.0.0",
+  "description": "Todo list fullstack em React + Node.js com API REST, auth e SQLite — filtros, prioridades e tema claro/escuro",
   "type": "module",
   "scripts": {
     "dev": "vite",
